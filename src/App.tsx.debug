@@ -1,0 +1,15 @@
+import React from 'react';
+import './index.css';
+
+function App() {
+  return (
+    <div className="min-h-screen bg-blue-500 flex items-center justify-center">
+      <div className="bg-white p-10 rounded-3xl shadow-2xl text-center">
+        <h1 className="text-4xl font-extrabold text-slate-900 mb-4">¿Ves esto en azul y blanco?</h1>
+        <p className="text-slate-600">Si el fondo es azul, Tailwind está funcionando.</p>
+      </div>
+    </div>
+  );
+}
+
+export default App;
