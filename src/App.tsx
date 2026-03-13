@@ -535,7 +535,9 @@ function StatCard({ label, value, trend, icon }: { label: string, value: string,
 function QrCard({ qr, index, onEdit, onDelete }: { qr: QR; index: number; onEdit: () => void; onDelete: () => void }) {
   const [qrImageUrl, setQrImageUrl] = useState('');
   const [copied, setCopied] = useState(false);
-  const redirectUrl = `${API_URL}/r/${qr.id}`;
+  
+  // Usamos window.location.origin para que el QR apunte a tu dominio de Vercel
+  const redirectUrl = `${window.location.origin}/r/${qr.id}`;
 
   useEffect(() => {
     QRCode.toDataURL(redirectUrl, { 

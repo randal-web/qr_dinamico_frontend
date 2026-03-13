@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/r/:id",
+      "destination": "https://qrdinamicobackend-production.up.railway.app/r/:id"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://qrdinamicobackend-production.up.railway.app/api/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
