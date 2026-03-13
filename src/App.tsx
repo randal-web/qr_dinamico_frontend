@@ -221,7 +221,7 @@ function App() {
                 />
               )}
               {activeTab === 'stats' && (
-                <AnalyticsView qrs={qrs} totalScans={totalScans} />
+                <AnalyticsView qrs={qrs} totalScans={totalScans} apiUrl={API_URL} />
               )}
             </motion.div>
           )}
@@ -428,28 +428,66 @@ function QRManager({ filteredQrs, searchQuery, setSearchQuery, onEdit, onDelete 
   );
 }
 
-function AnalyticsView({ qrs, totalScans }: any) {
+function AnalyticsView({ qrs, totalScans, apiUrl }: any) {
+  const [globalStats, setGlobalStats] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchGlobalStats = async () => {
+      try {
+        const response = await fetch(`${apiUrl}/api/stats/global`);
+        const data = await response.json();
+        setGlobalStats(data);
+      } catch (err) {
+        console.error('Error fetching global stats:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchGlobalStats();
+  }, [apiUrl]);
+
   const maxScans = Math.max(...qrs.map((q: any) => q.scan_count || 0), 1);
 
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center py-40">
+      <div className="w-10 h-10 border-4 border-slate-200 border-t-slate-950 rounded-full animate-spin"></div>
+      <p className="mt-4 text-slate-500 font-medium">Analizando tráfico en tiempo real...</p>
+    </div>
+  );
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
+      {/* Distribución de Tráfico */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <DataCard title="Sistemas Operativos" data={globalStats?.os} icon={<Settings size={18} />} />
+        <DataCard title="Navegadores" data={globalStats?.browsers} icon={<Globe size={18} />} />
+        <DataCard title="Dispositivos" data={globalStats?.devices} icon={<QrIcon size={18} />} />
+      </div>
+
       <div className="bg-white rounded-4xl border border-slate-200 shadow-premium overflow-hidden">
-        <div className="p-8 border-b border-slate-100">
-          <h3 className="text-xl font-bold text-slate-950">Impacto Visual por Código</h3>
-          <p className="text-slate-500 text-sm mt-1 font-medium">Comparativa de escaneos relativa al líder de rendimiento.</p>
+        <div className="p-8 border-b border-slate-100 flex justify-between items-center">
+          <div>
+            <h3 className="text-xl font-bold text-slate-950">Impacto Visual por Código</h3>
+            <p className="text-slate-500 text-sm mt-1 font-medium">Rendimiento comparativo de tus QRs.</p>
+          </div>
+          <div className="text-right">
+            <span className="text-3xl font-black text-slate-950">{totalScans.toLocaleString()}</span>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Escaneos</p>
+          </div>
         </div>
         <div className="p-8 space-y-6">
           {qrs.map((qr: any) => (
             <div key={qr.id} className="space-y-2">
               <div className="flex justify-between text-sm font-bold">
                 <span className="text-slate-950">{qr.name}</span>
-                <span className="text-slate-400">{qr.scan_count} / {totalScans} escaneos</span>
+                <span className="text-slate-400">{qr.scan_count} / {totalScans}</span>
               </div>
-              <div className="h-4 bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-3 bg-slate-50 rounded-full overflow-hidden border border-slate-100">
                 <motion.div 
                   initial={{ width: 0 }}
                   animate={{ width: `${(qr.scan_count / maxScans) * 100}%` }}
-                  transition={{ duration: 1, ease: "easeOut" }}
+                  transition={{ duration: 1, ease: "circOut" }}
                   className="h-full bg-slate-950 rounded-full shadow-lg"
                 />
               </div>
@@ -457,41 +495,48 @@ function AnalyticsView({ qrs, totalScans }: any) {
           ))}
         </div>
       </div>
-
-      <div className="bg-white rounded-4xl border border-slate-200 shadow-premium overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="p-6 text-xs font-bold text-slate-400 uppercase tracking-widest">Código</th>
-              <th className="p-6 text-xs font-bold text-slate-400 uppercase tracking-widest">Destino Final</th>
-              <th className="p-6 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Escaneos</th>
-              <th className="p-6 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Conversión</th>
-            </tr>
-          </thead>
-          <tbody>
-            {qrs.map((qr: any) => (
-              <tr key={qr.id} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
-                <td className="p-6">
-                  <p className="text-sm font-bold text-slate-950">{qr.name}</p>
-                  <p className="text-xs font-medium text-slate-400">ID: {qr.id}</p>
-                </td>
-                <td className="p-6">
-                  <p className="text-xs font-bold text-slate-400 truncate max-w-xs">{qr.target_url}</p>
-                </td>
-                <td className="p-6 text-center font-black text-slate-950">{qr.scan_count}</td>
-                <td className="p-6 text-center">
-                  <span className="px-3 py-1 bg-slate-100 rounded-full text-[10px] font-black text-slate-600">
-                    {totalScans > 0 ? ((qr.scan_count / totalScans) * 100).toFixed(1) : 0}%
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }
+
+function DataCard({ title, data, icon }: { title: string, data: any[], icon: React.ReactNode }) {
+  const total = data?.reduce((acc: number, curr: any) => acc + parseInt(curr.count), 0) || 1;
+
+  return (
+    <div className="bg-white rounded-[2.5rem] border border-slate-200 p-8 shadow-sm group hover:border-slate-300 transition-all">
+      <div className="flex items-center gap-3 mb-8 text-slate-400 group-hover:text-slate-950 transition-colors">
+        <div className="p-2 bg-slate-50 rounded-xl">{icon}</div>
+        <h4 className="text-xs font-bold text-slate-950 uppercase tracking-widest">{title}</h4>
+      </div>
+      <div className="space-y-5">
+        {data && data.length > 0 ? (
+          data.slice(0, 5).map((item: any, idx: number) => {
+            const label = item.os || item.browser || item.device_type || 'Otros';
+            const percentage = Math.round((parseInt(item.count) / total) * 100);
+            return (
+              <div key={idx} className="space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-slate-500">{label}</span>
+                  <span className="text-slate-950">{percentage}%</span>
+                </div>
+                <div className="h-1.5 bg-slate-50 rounded-full overflow-hidden">
+                  <motion.div 
+                    initial={{ width: 0 }}
+                    animate={{ width: `${percentage}%` }}
+                    className="h-full bg-slate-950/20 rounded-full"
+                  />
+                </div>
+              </div>
+            );
+          })
+        ) : (
+          <div className="py-6 text-center">
+            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Sin datos aún</p>
+          </div>
+        )}
+      </div>
+    </div>
+  }
 
 // --- Internal Helper Components ---
 
