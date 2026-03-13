@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Plus, Trash2, Download, ExternalLink, X, Globe, 
   QrCode as QrIcon, Settings, LayoutDashboard, 
-  BarChart3, LifeBuoy, Search, Copy, Check, TrendingUp, Clock, History
+  BarChart3, LifeBuoy, Search, Copy, Check, TrendingUp, History
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -300,7 +300,7 @@ function App() {
 
 // --- View Components ---
 
-function DashboardHome({ qrs, totalScans, recentQrs, topQrs, onEdit, onDelete }: any) {
+function DashboardHome({ qrs, totalScans, recentQrs, topQrs }: any) {
   return (
     <div className="space-y-12">
       <div className="grid grid-cols-3 gap-6">
@@ -534,7 +534,7 @@ function QrCard({ qr, index, onEdit, onDelete }: { qr: QR; index: number; onEdit
       margin: 1,
       color: { dark: '#020617', light: '#ffffff' },
       errorCorrectionLevel: 'H'
-    }, (err, url) => {
+    }, (err: any, url: string) => {
       if (!err) setQrImageUrl(url);
     });
   }, [redirectUrl]);
