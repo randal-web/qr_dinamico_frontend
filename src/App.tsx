@@ -41,10 +41,19 @@ function App() {
     setLoading(true);
     try {
       const response = await fetch(`${API_URL}/api/qrs`);
+      if (!response.ok) {
+        throw new Error(`Error HTTP: ${response.status} ${response.statusText}`);
+      }
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        const text = await response.text();
+        console.error("Respuesta no es JSON:", text.slice(0, 100));
+        throw new TypeError("El servidor no devolvió JSON.");
+      }
       const data = await response.json();
       setQrs(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Error fetching QRs:', err);
+      console.error('Error detallado fetching QRs:', err);
     } finally {
       setTimeout(() => setLoading(false), 400);
     }
