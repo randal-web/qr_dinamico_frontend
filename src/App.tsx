@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import './index.css';
 import QRCode from 'qrcode';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Plus, Trash2, Download, ExternalLink, X, Globe, 
   QrCode as QrIcon, Settings, LayoutDashboard, 
-  BarChart3, LifeBuoy, Search, Copy, Check
+  BarChart3, LifeBuoy, Search, Copy, Check, TrendingUp, Clock, History
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -20,6 +20,7 @@ interface QR {
   id: string;
   name: string;
   target_url: string;
+  scan_count: number;
   created_at: string;
 }
 
@@ -29,7 +30,7 @@ function App() {
   const [editingQr, setEditingQr] = useState<QR | null>(null);
   const [formData, setFormData] = useState({ name: '', target_url: '' });
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('qrs');
+  const [activeTab, setActiveTab] = useState('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -45,14 +46,22 @@ function App() {
     } catch (err) {
       console.error('Error fetching QRs:', err);
     } finally {
-      setTimeout(() => setLoading(false), 500); // Artificial delay for smooth transition
+      setTimeout(() => setLoading(false), 400);
     }
   };
 
-  const filteredQrs = qrs.filter(qr => 
+  const totalScans = useMemo(() => qrs.reduce((acc, curr) => acc + (curr.scan_count || 0), 0), [qrs]);
+  
+  const recentQrs = useMemo(() => [...qrs].slice(0, 3), [qrs]);
+  
+  const topPerformingQrs = useMemo(() => 
+    [...qrs].sort((a, b) => (b.scan_count || 0) - (a.scan_count || 0)).slice(0, 3), 
+  [qrs]);
+
+  const filteredQrs = useMemo(() => qrs.filter(qr => 
     qr.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
     qr.target_url.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  ), [qrs, searchQuery]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,7 +103,7 @@ function App() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 font-sans selection:bg-brand-100 selection:text-brand-900">
+    <div className="flex min-h-screen bg-slate-50 font-sans selection:bg-slate-900 selection:text-white">
       {/* Sidebar */}
       <aside className="w-72 bg-white border-r border-slate-200 p-6 flex flex-col fixed h-screen z-40">
         <div className="flex items-center gap-3 mb-10 px-2">
@@ -141,9 +150,13 @@ function App() {
         <header className="flex justify-between items-center mb-12">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-950 tracking-tight">
-              {activeTab === 'qrs' ? 'Gestión de QRs' : activeTab === 'dashboard' ? 'Resumen General' : 'Analíticas'}
+              {activeTab === 'dashboard' ? 'Resumen General' : activeTab === 'qrs' ? 'Gestión de QRs' : 'Analíticas Detalladas'}
             </h1>
-            <p className="text-slate-500 mt-1 font-medium">Controla y monitorea tus enlaces dinámicos en tiempo real.</p>
+            <p className="text-slate-500 mt-1 font-medium">
+              {activeTab === 'dashboard' ? 'Bienvenido de nuevo. Así va tu rendimiento hoy.' : 
+               activeTab === 'qrs' ? 'Administra y personaliza tus enlaces dinámicos.' : 
+               'Análisis profundo del impacto de tus códigos QR.'}
+            </p>
           </div>
           
           <button 
@@ -159,76 +172,54 @@ function App() {
           </button>
         </header>
 
-        {/* Stats Row */}
-        <div className="grid grid-cols-3 gap-6 mb-12">
-          <StatCard label="QRs Activos" value={qrs.length.toString()} trend="+2 hoy" />
-          <StatCard label="Escaneos Totales" value="1,284" trend="+12% vs ayer" />
-          <StatCard label="Tasa de Conversión" value="48.2%" trend="+3.4%" />
-        </div>
-
-        {/* Search & List */}
-        <section className="bg-white rounded-4xl border border-slate-200 p-8 shadow-premium overflow-hidden">
-          <div className="flex items-center justify-between mb-8 gap-4">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input 
-                type="text" 
-                placeholder="Buscar por nombre o URL..." 
-                className="w-full pl-12 pr-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-slate-950/10 transition-all outline-none"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <motion.div 
-                key="loading"
-                initial={{ opacity: 0 }} 
-                animate={{ opacity: 1 }} 
-                exit={{ opacity: 0 }}
-                className="flex flex-col items-center justify-center py-20"
-              >
-                <div className="w-10 h-10 border-4 border-slate-200 border-t-slate-950 rounded-full animate-spin"></div>
-                <p className="mt-4 text-slate-500 font-medium">Sincronizando con PostgreSQL...</p>
-              </motion.div>
-            ) : filteredQrs.length === 0 ? (
-              <motion.div 
-                key="empty"
-                initial={{ opacity: 0, y: 10 }} 
-                animate={{ opacity: 1, y: 0 }} 
-                className="text-center py-20 bg-slate-50 rounded-3xl border border-dashed border-slate-200"
-              >
-                <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm border border-slate-100 text-slate-400">
-                  <QrIcon size={32} />
-                </div>
-                <h3 className="text-xl font-bold text-slate-950">No se encontraron resultados</h3>
-                <p className="text-slate-500 mt-2">Prueba con otra búsqueda o crea un nuevo QR.</p>
-              </motion.div>
-            ) : (
-              <motion.div 
-                key="list"
-                initial={{ opacity: 0 }} 
-                animate={{ opacity: 1 }}
-                className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3"
-              >
-                {filteredQrs.map((qr, index) => (
-                  <QrCard 
-                    key={qr.id} 
-                    qr={qr} 
-                    index={index}
-                    onEdit={() => openEditModal(qr)} 
-                    onDelete={() => handleDelete(qr.id)} 
-                  />
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </section>
+        <AnimatePresence mode="wait">
+          {loading ? (
+            <motion.div 
+              key="loading"
+              initial={{ opacity: 0 }} 
+              animate={{ opacity: 1 }} 
+              exit={{ opacity: 0 }}
+              className="flex flex-col items-center justify-center py-40"
+            >
+              <div className="w-10 h-10 border-4 border-slate-200 border-t-slate-950 rounded-full animate-spin"></div>
+              <p className="mt-4 text-slate-500 font-medium tracking-tight">Cargando datos desde PostgreSQL...</p>
+            </motion.div>
+          ) : (
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+            >
+              {activeTab === 'dashboard' && (
+                <DashboardHome 
+                  qrs={qrs} 
+                  totalScans={totalScans} 
+                  recentQrs={recentQrs} 
+                  topQrs={topPerformingQrs}
+                  onEdit={openEditModal}
+                  onDelete={handleDelete}
+                />
+              )}
+              {activeTab === 'qrs' && (
+                <QRManager 
+                  filteredQrs={filteredQrs} 
+                  searchQuery={searchQuery} 
+                  setSearchQuery={setSearchQuery} 
+                  onEdit={openEditModal}
+                  onDelete={handleDelete}
+                />
+              )}
+              {activeTab === 'stats' && (
+                <AnalyticsView qrs={qrs} totalScans={totalScans} />
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
-      {/* Premium Modal */}
+      {/* Modal */}
       <AnimatePresence>
         {isModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -275,7 +266,7 @@ function App() {
                   <div className="space-y-2">
                     <label className="text-sm font-bold text-slate-700 ml-1">URL de Destino Final</label>
                     <div className="relative group">
-                      <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-brand-500 transition-colors">
+                      <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-slate-950 transition-colors">
                         <Globe size={18} />
                       </div>
                       <input
@@ -307,6 +298,194 @@ function App() {
   );
 }
 
+// --- View Components ---
+
+function DashboardHome({ qrs, totalScans, recentQrs, topQrs, onEdit, onDelete }: any) {
+  return (
+    <div className="space-y-12">
+      <div className="grid grid-cols-3 gap-6">
+        <StatCard label="QRs Activos" value={qrs.length.toString()} trend="+2 hoy" icon={<QrIcon size={24} />} />
+        <StatCard label="Escaneos Totales" value={totalScans.toLocaleString()} trend="Tiempo Real" icon={<BarChart3 size={24} />} />
+        <StatCard label="Rendimiento Promedio" value={`${qrs.length > 0 ? (totalScans / qrs.length).toFixed(1) : 0}`} trend="Escaneos / QR" icon={<TrendingUp size={24} />} />
+      </div>
+
+      <div className="grid grid-cols-2 gap-8">
+        <div className="bg-white rounded-4xl p-8 border border-slate-200 shadow-premium">
+          <div className="flex items-center justify-between mb-8">
+            <h3 className="text-xl font-bold text-slate-950 flex items-center gap-2">
+              <History size={20} className="text-slate-400" />
+              Actividad Reciente
+            </h3>
+          </div>
+          <div className="space-y-4">
+            {recentQrs.length === 0 ? (
+              <p className="text-slate-400 text-sm font-medium py-4">No hay actividad reciente.</p>
+            ) : (
+              recentQrs.map((qr: any) => (
+                <div key={qr.id} className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100 transition-all group">
+                  <div className="flex items-center gap-4">
+                    <div className="bg-white p-2 rounded-xl shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                      <QrIcon size={20} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-950 truncate max-w-[150px]">{qr.name}</p>
+                      <p className="text-xs font-medium text-slate-400">{new Date(qr.created_at).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-slate-950">{qr.scan_count} escaneos</p>
+                    <p className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">Activo</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-4xl p-8 border border-slate-200 shadow-premium">
+          <div className="flex items-center justify-between mb-8">
+            <h3 className="text-xl font-bold text-slate-950 flex items-center gap-2">
+              <TrendingUp size={20} className="text-slate-400" />
+              Mejor Rendimiento
+            </h3>
+          </div>
+          <div className="space-y-4">
+            {topQrs.length === 0 ? (
+              <p className="text-slate-400 text-sm font-medium py-4">Sin datos de rendimiento.</p>
+            ) : (
+              topQrs.map((qr: any, idx: number) => (
+                <div key={qr.id} className="flex items-center gap-4 p-4 rounded-2xl border border-slate-100">
+                  <div className="text-lg font-black text-slate-200 w-6">0{idx + 1}</div>
+                  <div className="flex-1">
+                    <p className="text-sm font-bold text-slate-950">{qr.name}</p>
+                    <div className="mt-2 w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-slate-950 rounded-full" 
+                        style={{ width: `${(qr.scan_count / (topQrs[0].scan_count || 1)) * 100}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-slate-950">{qr.scan_count}</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QRManager({ filteredQrs, searchQuery, setSearchQuery, onEdit, onDelete }: any) {
+  return (
+    <section className="bg-white rounded-4xl border border-slate-200 p-8 shadow-premium overflow-hidden">
+      <div className="flex items-center justify-between mb-8 gap-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+          <input 
+            type="text" 
+            placeholder="Buscar por nombre o URL..." 
+            className="w-full pl-12 pr-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-slate-950/10 transition-all outline-none"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {filteredQrs.length === 0 ? (
+        <div className="text-center py-20 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
+          <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm border border-slate-100 text-slate-400">
+            <QrIcon size={32} />
+          </div>
+          <h3 className="text-xl font-bold text-slate-950">No se encontraron resultados</h3>
+          <p className="text-slate-500 mt-2 font-medium">Prueba con otra búsqueda o crea un nuevo código.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
+          {filteredQrs.map((qr: any, index: number) => (
+            <QrCard 
+              key={qr.id} 
+              qr={qr} 
+              index={index}
+              onEdit={() => onEdit(qr)} 
+              onDelete={() => onDelete(qr.id)} 
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AnalyticsView({ qrs, totalScans }: any) {
+  const maxScans = Math.max(...qrs.map((q: any) => q.scan_count || 0), 1);
+
+  return (
+    <div className="space-y-8">
+      <div className="bg-white rounded-4xl border border-slate-200 shadow-premium overflow-hidden">
+        <div className="p-8 border-b border-slate-100">
+          <h3 className="text-xl font-bold text-slate-950">Impacto Visual por Código</h3>
+          <p className="text-slate-500 text-sm mt-1 font-medium">Comparativa de escaneos relativa al líder de rendimiento.</p>
+        </div>
+        <div className="p-8 space-y-6">
+          {qrs.map((qr: any) => (
+            <div key={qr.id} className="space-y-2">
+              <div className="flex justify-between text-sm font-bold">
+                <span className="text-slate-950">{qr.name}</span>
+                <span className="text-slate-400">{qr.scan_count} / {totalScans} escaneos</span>
+              </div>
+              <div className="h-4 bg-slate-100 rounded-full overflow-hidden">
+                <motion.div 
+                  initial={{ width: 0 }}
+                  animate={{ width: `${(qr.scan_count / maxScans) * 100}%` }}
+                  transition={{ duration: 1, ease: "easeOut" }}
+                  className="h-full bg-slate-950 rounded-full shadow-lg"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-4xl border border-slate-200 shadow-premium overflow-hidden">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-slate-50 border-b border-slate-200">
+              <th className="p-6 text-xs font-bold text-slate-400 uppercase tracking-widest">Código</th>
+              <th className="p-6 text-xs font-bold text-slate-400 uppercase tracking-widest">Destino Final</th>
+              <th className="p-6 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Escaneos</th>
+              <th className="p-6 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Conversión</th>
+            </tr>
+          </thead>
+          <tbody>
+            {qrs.map((qr: any) => (
+              <tr key={qr.id} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                <td className="p-6">
+                  <p className="text-sm font-bold text-slate-950">{qr.name}</p>
+                  <p className="text-xs font-medium text-slate-400">ID: {qr.id}</p>
+                </td>
+                <td className="p-6">
+                  <p className="text-xs font-bold text-slate-400 truncate max-w-xs">{qr.target_url}</p>
+                </td>
+                <td className="p-6 text-center font-black text-slate-950">{qr.scan_count}</td>
+                <td className="p-6 text-center">
+                  <span className="px-3 py-1 bg-slate-100 rounded-full text-[10px] font-black text-slate-600">
+                    {totalScans > 0 ? ((qr.scan_count / totalScans) * 100).toFixed(1) : 0}%
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// --- Internal Helper Components ---
+
 function SidebarLink({ icon, label, active, onClick }: { icon: React.ReactNode, label: string, active?: boolean, onClick: () => void }) {
   return (
     <button 
@@ -324,13 +503,21 @@ function SidebarLink({ icon, label, active, onClick }: { icon: React.ReactNode, 
   );
 }
 
-function StatCard({ label, value, trend }: { label: string, value: string, trend: string }) {
+function StatCard({ label, value, trend, icon }: { label: string, value: string, trend: string, icon: React.ReactNode }) {
   return (
     <div className="bg-white p-8 rounded-4xl border border-slate-200 shadow-premium group hover:border-slate-300 transition-all">
-      <p className="text-slate-500 font-bold text-sm uppercase tracking-widest mb-3">{label}</p>
+      <div className="flex justify-between items-start mb-4">
+        <p className="text-slate-500 font-bold text-xs uppercase tracking-widest">{label}</p>
+        <div className="p-2 bg-slate-50 rounded-xl group-hover:bg-slate-950 group-hover:text-white transition-all">
+          {icon}
+        </div>
+      </div>
       <div className="flex items-end gap-3">
         <span className="text-4xl font-extrabold text-slate-950 tracking-tighter">{value}</span>
-        <span className="text-emerald-500 text-sm font-bold mb-1.5">{trend}</span>
+        <span className="text-emerald-500 text-xs font-bold mb-1.5 flex items-center gap-1">
+          <TrendingUp size={12} />
+          {trend}
+        </span>
       </div>
     </div>
   );
@@ -377,9 +564,13 @@ function QrCard({ qr, index, onEdit, onDelete }: { qr: QR; index: number; onEdit
           <h3 className="text-xl font-bold text-slate-950 truncate leading-none mb-2">
             {qr.name}
           </h3>
-          <div className="flex items-center gap-1.5 text-slate-400 group-hover:text-brand-600 transition-colors">
+          <div className="flex items-center gap-1.5 text-slate-400 group-hover:text-slate-950 transition-colors">
             <Globe size={14} />
             <span className="text-xs font-bold uppercase tracking-wider truncate">{new URL(qr.target_url).hostname}</span>
+          </div>
+          <div className="mt-2 flex items-center gap-1 text-emerald-600 font-bold text-[10px] bg-emerald-50 w-fit px-2 py-0.5 rounded-full border border-emerald-100 uppercase tracking-widest">
+            <BarChart3 size={10} />
+            {qr.scan_count || 0} escaneos
           </div>
         </div>
         <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-all translate-y-2 group-hover:translate-y-0">
