@@ -536,7 +536,8 @@ function DataCard({ title, data, icon }: { title: string, data: any[], icon: Rea
         )}
       </div>
     </div>
-  }
+  );
+}
 
 // --- Internal Helper Components ---
 
